@@ -1,11 +1,14 @@
-# dspic33ak-hal-spi
+# nora-hal-dspic33ak-spi
+
+**NORA-HAL** — *Native On-chip Resource Assistant*
 
 > Want to run it on hardware first?
 > Start with [dspic33ak-hal-starter](https://github.com/sulaolab/dspic33ak-hal-starter),
-> which vendors validated snapshots of the dsPIC33AK HAL repositories and
-> provides a ready-to-build MPLAB X project for the dsPIC33AK Curiosity board.
+> which provides a ready-to-build hardware integration for the dsPIC33AK
+> Curiosity board.
 
-Small, readable blocking SPI master HAL for Microchip dsPIC33AK devices.
+Small, readable blocking SPI master HAL for Microchip dsPIC33AK devices — part of
+**NORA-HAL**, a HAL family whose public API is namespaced `nora_*` / `NORA_*`.
 
 This project is intended as a compact alternative to large generated driver code.
 The goal is not to hide everything behind a framework, but to provide a simple
@@ -93,10 +96,10 @@ static nora_spi_handle_t s_spi;
 void app_spi_init(void)
 {
     const nora_spi_config_t cfg = {
-        .instance          = DSPIC33AK_SPI_INST_4,
+        .instance          = NORA_SPI_INST_4,
         .peripheralClockHz = 100000000u,   /* SPI peripheral clock (Hz) */
         .targetSckHz       = 12500000u,    /* desired SCK (Hz)          */
-        .mode              = DSPIC33AK_SPI_MODE_0,
+        .mode              = NORA_SPI_MODE_0,
     };
 
     /* NOTE: PPS routing and the chip-select / WP / RESET GPIO must be set up by
@@ -150,14 +153,14 @@ State queries:
 ## Result codes
 
 ```c
-DSPIC33AK_SPI_RESULT_OK
-DSPIC33AK_SPI_RESULT_ERROR
-DSPIC33AK_SPI_RESULT_INVALID_ARG
-DSPIC33AK_SPI_RESULT_NOT_INITIALIZED
-DSPIC33AK_SPI_RESULT_UNSUPPORTED
-DSPIC33AK_SPI_RESULT_BUSY
-DSPIC33AK_SPI_RESULT_TIMEOUT
-DSPIC33AK_SPI_RESULT_OVERFLOW
+NORA_SPI_RESULT_OK
+NORA_SPI_RESULT_ERROR
+NORA_SPI_RESULT_INVALID_ARG
+NORA_SPI_RESULT_NOT_INITIALIZED
+NORA_SPI_RESULT_UNSUPPORTED
+NORA_SPI_RESULT_BUSY
+NORA_SPI_RESULT_TIMEOUT
+NORA_SPI_RESULT_OVERFLOW
 ```
 
 `nora_spi_init()` returns `false` (and records the result in the handle) on
@@ -169,9 +172,9 @@ zero clock value.
 `nora_spi_init()` can initialize any SPI instance that exists in the
 selected device header and has an entry in the internal register table.
 
-The table is indexed by `DSPIC33AK_SPI_INST_1` .. `DSPIC33AK_SPI_INST_4`.
+The table is indexed by `NORA_SPI_INST_1` .. `NORA_SPI_INST_4`.
 If a requested instance is not present on the target device, initialization
-fails and `DSPIC33AK_SPI_RESULT_UNSUPPORTED` is recorded in the handle.
+fails and `NORA_SPI_RESULT_UNSUPPORTED` is recorded in the handle.
 
 This HAL does not know board-level ownership. If a board uses a given SPI
 instance for audio, TDM, another device, or another driver, the application or
