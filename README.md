@@ -23,12 +23,19 @@ Current validation target:
 * DFP: Microchip dsPIC33AK-MP DFP 1.3.185 or compatible
 * Tested SPI instance: SPI4
 * Tested peripheral: SST26 external SPI NOR flash
-* Mode / clock: SPI mode 0, 8-bit, 12.5 MHz SCK (PBCLK 100 MHz, BRG = 3)
+* Historical mode / clock: SPI mode 0, 8-bit, 12.5 MHz SCK (100 MHz input, BRG = 3)
 
 All SPI instances exposed by the selected dsPIC33AK device header can be driven
 through the same code path; the register table adapts automatically to whichever
 instances the device header defines. Hardware validation has been performed on
 SPI4 with an SST26 external SPI NOR flash.
+
+The prepared clock-source migration requires the actual CLKGEN9 frequency,
+not PBCLK. The current Starter config supplies 200 MHz and selects BRG 7 for
+12.5 MHz. Historical hardware results above do not qualify this updated path;
+electrical and device regression remain PENDING. See [the HAL migration and
+recovery contract](src/README.md), including zero-initialized handles and CS-high
+before recover after TIMEOUT/OVERFLOW.
 
 Confirmed operations on the validation target:
 
