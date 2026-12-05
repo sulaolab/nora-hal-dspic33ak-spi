@@ -23,12 +23,19 @@ Current validation target:
 * DFP: Microchip dsPIC33AK-MP DFP 1.3.185 or compatible
 * Tested SPI instance: SPI4
 * Tested peripheral: SST26 external SPI NOR flash
-* Mode / clock: SPI mode 0, 8-bit, 12.5 MHz SCK (PBCLK 100 MHz, BRG = 3)
+* Historical mode / clock: SPI mode 0, 8-bit, 12.5 MHz SCK (100 MHz input, BRG = 3)
 
 All SPI instances exposed by the selected dsPIC33AK device header can be driven
 through the same code path; the register table adapts automatically to whichever
 instances the device header defines. Hardware validation has been performed on
 SPI4 with an SST26 external SPI NOR flash.
+
+The prepared clock-source migration requires the actual CLKGEN9 frequency,
+not PBCLK. The current Starter config supplies 200 MHz and selects BRG 7 for
+12.5 MHz. Historical hardware results above do not qualify this updated path;
+electrical and device regression remain PENDING. See [the HAL migration and
+recovery contract](src/README.md), including zero-initialized handles and CS-high
+before recover after TIMEOUT/OVERFLOW.
 
 Confirmed operations on the validation target:
 
@@ -91,18 +98,20 @@ drives any instance through a pointer table.
 ```c
 #include "nora_spi.h"
 
-static nora_spi_handle_t s_spi;
+static nora_spi_handle_t s_spi = {0};
 
 void app_spi_init(void)
 {
     const nora_spi_config_t cfg = {
         .instance          = NORA_SPI_INST_4,
-        .peripheralClockHz = 100000000u,   /* SPI peripheral clock (Hz) */
+        .peripheralClockHz = 200000000u,   /* configured CLKGEN9 input (Hz) */
         .targetSckHz       = 12500000u,    /* desired SCK (Hz)          */
         .mode              = NORA_SPI_MODE_0,
+        .clockSource       = NORA_SPI_CLOCK_GENERATOR,
     };
 
-    /* NOTE: PPS routing and the chip-select / WP / RESET GPIO must be set up by
+    /* NOTE: the board must prepare CLKGEN9 at the frequency supplied above.
+     * PPS routing and the chip-select / WP / RESET GPIO must be set up by
      * the board/device layer before/around the bus is used. This HAL configures
      * only the SPI module registers. */
     (void)nora_spi_init(&s_spi, &cfg);
@@ -161,6 +170,7 @@ NORA_SPI_RESULT_UNSUPPORTED
 NORA_SPI_RESULT_BUSY
 NORA_SPI_RESULT_TIMEOUT
 NORA_SPI_RESULT_OVERFLOW
+NORA_SPI_RESULT_RECOVERY_REQUIRED
 ```
 
 `nora_spi_init()` returns `false` (and records the result in the handle) on
@@ -180,13 +190,15 @@ This HAL does not know board-level ownership. If a board uses a given SPI
 instance for audio, TDM, another device, or another driver, the application or
 board layer must avoid that conflict.
 
-## Timeout cleanup
+## Timeout and overflow recovery
 
 For the `_ex` APIs, `timeoutCount` is a bounded count of status-polling
-iterations (`0` == wait forever). If the RX-ready wait times out after the byte
-was written to `SPIxBUF`, the driver drains a late RX byte and clears a pending
-overflow so the next transaction does not read stale data. The returned result
-stays `TIMEOUT`; any overflow seen during cleanup is recorded in the handle.
+iterations per status wait, renewed for each byte (`0` == wait forever). It is
+not elapsed time or a whole-transaction deadline. TIMEOUT/OVERFLOW disables SPI
+and latches `recoveryRequired`; subsequent transfers return RECOVERY_REQUIRED.
+Raise CS before `nora_spi_recover()`. Recovery retains source/rate/mode and does
+not reset the external device or make an interrupted write safe to retry.
+`nora_spi_clear_error()` clears diagnostic state only, not the recovery latch.
 
 ## Device mapping
 
@@ -197,7 +209,8 @@ automatically and the driver body stays device-neutral.
 
 ## Notes
 
-* `BRG = peripheralClockHz / (2 * targetSckHz) - 1`, clamped to the 13-bit field.
+* `BRG = ceil(peripheralClockHz / (2 * targetSckHz)) - 1`.
+  `targetSckHz` is an upper limit; a divider outside the 13-bit range is rejected.
   The achieved SCK is reported back in `handle.actualSckHz`.
 * SPI mode maps to `CKP = CPOL` and `CKE = !CPHA` on dsPIC33AK; the HAL does the
   mapping.
